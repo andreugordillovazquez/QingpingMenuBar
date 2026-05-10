@@ -26,9 +26,13 @@ final class AirQualityViewModel {
     var pm10History: [HistoryPoint] = []
     var tempHistory: [HistoryPoint] = []
     var humidityHistory: [HistoryPoint] = []
+    var tvocHistory: [HistoryPoint] = []
+    var noiseHistory: [HistoryPoint] = []
 
     var menuBarMetric: MenuBarMetric = MenuBarMetric.from(stored: MenuBarMetricSetting.metric)
     var temperatureUnit: TemperatureUnit = .current
+    var sensorOrder: [SensorType] = SensorOrderSetting.order
+    var tvocUnit: TVOCUnit = TVOCUnit.current
     var isDeviceOffline: Bool = false
     var dataSource: DataSource = DataSource.from(stored: DataSourceSetting.source) {
         didSet { switchDataSource() }
@@ -101,6 +105,8 @@ final class AirQualityViewModel {
         pm10History = []
         tempHistory = []
         humidityHistory = []
+        tvocHistory = []
+        noiseHistory = []
         lastHistoryFetch = .distantPast
     }
 
@@ -194,11 +200,11 @@ final class AirQualityViewModel {
                 return HistoryPoint(timestamp: Date(timeIntervalSince1970: TimeInterval(ts)), value: v)
             }
             pm25History = points.compactMap { p in
-                guard let ts = p.timestamp?.value, let v = p.pm25?.value else { return nil }
+                guard let ts = p.timestamp?.value, let v = p.pm25?.value, v < 99000 else { return nil }
                 return HistoryPoint(timestamp: Date(timeIntervalSince1970: TimeInterval(ts)), value: v)
             }
             pm10History = points.compactMap { p in
-                guard let ts = p.timestamp?.value, let v = p.pm10?.value else { return nil }
+                guard let ts = p.timestamp?.value, let v = p.pm10?.value, v < 99000 else { return nil }
                 return HistoryPoint(timestamp: Date(timeIntervalSince1970: TimeInterval(ts)), value: v)
             }
             tempHistory = points.compactMap { p in
@@ -209,6 +215,14 @@ final class AirQualityViewModel {
                 guard let ts = p.timestamp?.value, let v = p.humidity?.value else { return nil }
                 return HistoryPoint(timestamp: Date(timeIntervalSince1970: TimeInterval(ts)), value: v)
             }
+            tvocHistory = points.compactMap { p in
+                guard let ts = p.timestamp?.value, let v = p.tvocIndex?.value else { return nil }
+                return HistoryPoint(timestamp: Date(timeIntervalSince1970: TimeInterval(ts)), value: v)
+            }
+            noiseHistory = points.compactMap { p in
+                guard let ts = p.timestamp?.value, let v = p.noise?.value else { return nil }
+                return HistoryPoint(timestamp: Date(timeIntervalSince1970: TimeInterval(ts)), value: v)
+            }
 
             let maxPoints = 500
             if co2History.count > maxPoints { co2History = Array(co2History.suffix(maxPoints)) }
@@ -216,6 +230,8 @@ final class AirQualityViewModel {
             if pm10History.count > maxPoints { pm10History = Array(pm10History.suffix(maxPoints)) }
             if tempHistory.count > maxPoints { tempHistory = Array(tempHistory.suffix(maxPoints)) }
             if humidityHistory.count > maxPoints { humidityHistory = Array(humidityHistory.suffix(maxPoints)) }
+            if tvocHistory.count > maxPoints { tvocHistory = Array(tvocHistory.suffix(maxPoints)) }
+            if noiseHistory.count > maxPoints { noiseHistory = Array(noiseHistory.suffix(maxPoints)) }
         } catch {
             // History fetch failed silently — current reading still works
         }

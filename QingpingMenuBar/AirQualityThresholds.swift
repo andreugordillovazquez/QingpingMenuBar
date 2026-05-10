@@ -82,6 +82,27 @@ enum AirQualityThresholds {
         }
     }
 
+    /// Sensirion VOC Index (0–500). ~100 is the clean-air baseline.
+    /// Thresholds always apply to the raw index regardless of the display unit chosen.
+    static func tvocIndexLevel(_ index: Double) -> QualityLevel {
+        switch index {
+        case ..<100: return .good
+        case ..<200: return .moderate
+        case ..<300: return .poor
+        default:     return .veryPoor
+        }
+    }
+
+    /// Ambient noise level in dB. Based on WHO indoor noise guidelines.
+    static func noiseLevel(_ db: Double) -> QualityLevel {
+        switch db {
+        case ..<40:  return .good
+        case ..<55:  return .moderate
+        case ..<70:  return .poor
+        default:     return .veryPoor
+        }
+    }
+
     /// Returns the worst quality level across all available metrics.
     static func overallLevel(reading: AirQualityReading) -> QualityLevel {
         var worst: QualityLevel = .good
@@ -100,6 +121,12 @@ enum AirQualityThresholds {
         }
         if let humidity = reading.humidity {
             worst = max(worst, humidityLevel(humidity))
+        }
+        if let tvoc = reading.tvocIndex {
+            worst = max(worst, tvocIndexLevel(tvoc))
+        }
+        if let noise = reading.noise {
+            worst = max(worst, noiseLevel(noise))
         }
 
         return worst

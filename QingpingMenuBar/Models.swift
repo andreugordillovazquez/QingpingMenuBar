@@ -76,7 +76,15 @@ nonisolated struct DeviceData: Codable, Sendable {
     let co2: SensorValue<Double>?
     let pm25: SensorValue<Double>?
     let pm10: SensorValue<Double>?
-    let tvoc: SensorValue<Double>?
+    // CGS1/CGS2 only — Sensirion-style 0..500 VOC index (unitless).
+    let tvocIndex: SensorValue<Double>?
+    // CGS1/CGS2 only — ambient noise level in dB.
+    let noise: SensorValue<Double>?
+
+    enum CodingKeys: String, CodingKey {
+        case timestamp, battery, temperature, humidity, co2, pm25, pm10, noise
+        case tvocIndex = "tvoc_index"
+    }
 }
 
 /// Generic wrapper for the API's `{ "value": T }` pattern.
@@ -98,6 +106,13 @@ nonisolated struct HistoryDataPoint: Codable, Sendable {
     let co2: SensorValue<Double>?
     let pm25: SensorValue<Double>?
     let pm10: SensorValue<Double>?
+    let tvocIndex: SensorValue<Double>?
+    let noise: SensorValue<Double>?
+
+    enum CodingKeys: String, CodingKey {
+        case timestamp, temperature, humidity, co2, pm25, pm10, noise
+        case tvocIndex = "tvoc_index"
+    }
 }
 
 // MARK: - Unified Reading
@@ -111,7 +126,8 @@ nonisolated struct AirQualityReading: Equatable, Sendable {
     let pm25: Double?
     let pm10: Double?
     let battery: Double?
-    let tvoc: Double?
+    let tvocIndex: Double?
+    let noise: Double?
 
     /// Empty reading used before any data is fetched.
     static let placeholder = AirQualityReading(
@@ -122,7 +138,8 @@ nonisolated struct AirQualityReading: Equatable, Sendable {
         pm25: nil,
         pm10: nil,
         battery: nil,
-        tvoc: nil
+        tvocIndex: nil,
+        noise: nil
     )
 }
 
