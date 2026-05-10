@@ -207,6 +207,7 @@ actor QingpingAPIClient {
     }
 
     /// Converts raw DeviceData into a flat AirQualityReading for the UI.
+    /// PM2.5/PM10 values ≥ 99000 are the device's "sensor off" sentinel — mapped to nil.
     private func mapToReading(_ data: DeviceData) -> AirQualityReading {
         let date: Date
         if let ts = data.timestamp?.value {
@@ -215,15 +216,21 @@ actor QingpingAPIClient {
             date = .now
         }
 
+        func validPM(_ raw: Double?) -> Double? {
+            guard let v = raw, v < 99000 else { return nil }
+            return v
+        }
+
         return AirQualityReading(
             timestamp: date,
             temperature: data.temperature?.value,
             humidity: data.humidity?.value,
             co2: data.co2?.value,
-            pm25: data.pm25?.value,
-            pm10: data.pm10?.value,
+            pm25: validPM(data.pm25?.value),
+            pm10: validPM(data.pm10?.value),
             battery: data.battery?.value,
-            tvoc: data.tvoc?.value
+            tvocIndex: data.tvocIndex?.value,
+            noise: data.noise?.value
         )
     }
 }

@@ -101,55 +101,90 @@ struct MenuBarPopoverView: View {
 
     // MARK: - Sensor List with Sparklines
 
+    /// Renders sensor rows in the user-defined order. Rows whose data is nil are skipped.
     private var sensorList: some View {
         VStack(spacing: 6) {
-            if let co2 = viewModel.reading.co2 {
-                SensorRow(
-                    title: "CO₂", icon: "carbon.dioxide.cloud",
-                    value: "\(Int(co2))", unit: "ppm",
-                    level: AirQualityThresholds.co2Level(co2),
-                    history: viewModel.co2History,
-                    thresholdColor: { AirQualityThresholds.co2Level($0).color }
-                )
-            }
-            if let pm25 = viewModel.reading.pm25 {
-                SensorRow(
-                    title: "PM2.5", icon: "aqi.medium",
-                    value: String(format: "%.0f", pm25), unit: "µg/m³",
-                    level: AirQualityThresholds.pm25Level(pm25),
-                    history: viewModel.pm25History,
-                    thresholdColor: { AirQualityThresholds.pm25Level($0).color }
-                )
-            }
-            if let pm10 = viewModel.reading.pm10 {
-                SensorRow(
-                    title: "PM10", icon: "aqi.low",
-                    value: String(format: "%.0f", pm10), unit: "µg/m³",
-                    level: AirQualityThresholds.pm10Level(pm10),
-                    history: viewModel.pm10History,
-                    thresholdColor: { AirQualityThresholds.pm10Level($0).color }
-                )
-            }
-            if let temp = viewModel.reading.temperature {
-                let unit = viewModel.temperatureUnit
-                SensorRow(
-                    title: "Temp", icon: "thermometer.medium",
-                    value: String(format: "%.1f", unit.convert(temp)), unit: unit.symbol,
-                    level: AirQualityThresholds.temperatureLevel(temp),
-                    history: viewModel.tempHistory,
-                    thresholdColor: { AirQualityThresholds.temperatureLevel($0).color }
-                )
-            }
-            if let humidity = viewModel.reading.humidity {
-                SensorRow(
-                    title: "Humidity", icon: "humidity",
-                    value: String(format: "%.0f", humidity), unit: "%",
-                    level: AirQualityThresholds.humidityLevel(humidity),
-                    history: viewModel.humidityHistory,
-                    thresholdColor: { AirQualityThresholds.humidityLevel($0).color }
-                )
+            ForEach(viewModel.sensorOrder) { sensor in
+                sensorRow(for: sensor)
             }
         }
+    }
+
+    @ViewBuilder
+    private func sensorRow(for sensor: SensorType) -> some View {
+        let r = viewModel.reading
+        switch sensor {
+        case .co2:
+            if let v = r.co2 {
+                SensorRow(title: "CO₂", icon: "carbon.dioxide.cloud",
+                    value: "\(Int(v))", unit: "ppm",
+                    level: AirQualityThresholds.co2Level(v),
+                    history: viewModel.co2History,
+                    thresholdColor: { AirQualityThresholds.co2Level($0).color })
+            }
+        case .pm25:
+            if let v = r.pm25 {
+                SensorRow(title: "PM2.5", icon: "aqi.medium",
+                    value: String(format: "%.0f", v), unit: "µg/m³",
+                    level: AirQualityThresholds.pm25Level(v),
+                    history: viewModel.pm25History,
+                    thresholdColor: { AirQualityThresholds.pm25Level($0).color })
+            }
+        case .pm10:
+            if let v = r.pm10 {
+                SensorRow(title: "PM10", icon: "aqi.low",
+                    value: String(format: "%.0f", v), unit: "µg/m³",
+                    level: AirQualityThresholds.pm10Level(v),
+                    history: viewModel.pm10History,
+                    thresholdColor: { AirQualityThresholds.pm10Level($0).color })
+            }
+        case .temperature:
+            if let v = r.temperature {
+                let unit = viewModel.temperatureUnit
+                SensorRow(title: "Temp", icon: "thermometer.medium",
+                    value: String(format: "%.1f", unit.convert(v)), unit: unit.symbol,
+                    level: AirQualityThresholds.temperatureLevel(v),
+                    history: viewModel.tempHistory,
+                    thresholdColor: { AirQualityThresholds.temperatureLevel($0).color })
+            }
+        case .humidity:
+            if let v = r.humidity {
+                SensorRow(title: "Humidity", icon: "humidity",
+                    value: String(format: "%.0f", v), unit: "%",
+                    level: AirQualityThresholds.humidityLevel(v),
+                    history: viewModel.humidityHistory,
+                    thresholdColor: { AirQualityThresholds.humidityLevel($0).color })
+            }
+        case .tvocIndex:
+            if let v = r.tvocIndex {
+                let tvocUnit = viewModel.tvocUnit
+                SensorRow(title: "TVOC", icon: "wind",
+                    value: tvocUnit.format(v), unit: tvocUnit.unitSuffix,
+                    level: AirQualityThresholds.tvocIndexLevel(v),
+                    history: viewModel.tvocHistory,
+                    thresholdColor: { AirQualityThresholds.tvocIndexLevel($0).color })
+            }
+        case .noise:
+            if let v = r.noise {
+                SensorRow(title: "Noise", icon: "waveform",
+                    value: String(format: "%.0f", v), unit: "dB",
+                    level: AirQualityThresholds.noiseLevel(v),
+                    history: viewModel.noiseHistory,
+                    thresholdColor: { AirQualityThresholds.noiseLevel($0).color })
+            }
+        }
+    }
+
+    /// Visual offset applied to each sensor-order row during a drag.
+    /// The dragged item floats with the pointer; items in between shift to show the landing zone.
+    private func sensorRowOffset(for index: Int, rowHeight: CGFloat) -> CGFloat {
+        guard let from = dragIndex else { return 0 }
+        if index == from { return dragOffset }
+        let steps = Int((dragOffset / rowHeight).rounded())
+        let to = max(0, min(viewModel.sensorOrder.count - 1, from + steps))
+        if from < to && index > from && index <= to { return -rowHeight }
+        if from > to && index < from && index >= to { return rowHeight }
+        return 0
     }
 
     private func batteryIcon(_ percent: Double) -> String {
@@ -171,6 +206,9 @@ struct MenuBarPopoverView: View {
     @State private var selectedMetric: MenuBarMetric = MenuBarMetric.from(stored: MenuBarMetricSetting.metric)
     @State private var selectedTempUnit: TemperatureUnit = .current
     @State private var selectedDataSource: DataSource = DataSource.from(stored: DataSourceSetting.source)
+    @State private var selectedTVOCUnit: TVOCUnit = TVOCUnit.current
+    @State private var dragIndex: Int? = nil
+    @State private var dragOffset: CGFloat = 0
 
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -252,7 +290,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
                 Picker("Menu Bar Metric", selection: $selectedMetric) {
                     ForEach(MenuBarMetric.allCases) { metric in
-                        Text(metric.label(unit: viewModel.temperatureUnit)).tag(metric)
+                        Text(metric.label(unit: viewModel.temperatureUnit, tvocUnit: viewModel.tvocUnit)).tag(metric)
                     }
                 }
                 .labelsHidden()
@@ -279,6 +317,85 @@ struct MenuBarPopoverView: View {
             .onChange(of: selectedTempUnit) { _, newValue in
                 TemperatureUnitSetting.unit = newValue.rawValue
                 viewModel.temperatureUnit = newValue
+            }
+
+            // eTVOC unit
+            HStack {
+                Text("eTVOC Unit")
+                    .font(.caption)
+                Spacer()
+                Picker("eTVOC Unit", selection: $selectedTVOCUnit) {
+                    ForEach(TVOCUnit.allCases) { unit in
+                        Text(unit.label).tag(unit)
+                    }
+                }
+                .labelsHidden()
+                .font(.caption)
+            }
+            .onChange(of: selectedTVOCUnit) { _, newValue in
+                TVOCUnitSetting.unit = newValue.rawValue
+                viewModel.tvocUnit = newValue
+            }
+
+            // Sensor order — drag to reorder
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Sensor Order")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                let rowHeight: CGFloat = 26
+                VStack(spacing: 3) {
+                    ForEach(Array(viewModel.sensorOrder.enumerated()), id: \.element) { index, sensor in
+                        HStack(spacing: 6) {
+                            Image(systemName: sensor.icon)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 14)
+                            Text(sensor.displayName)
+                                .font(.caption)
+                            Spacer()
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 8)
+                        .background(
+                            dragIndex == index
+                                ? AnyShapeStyle(Color.accentColor.opacity(0.15))
+                                : AnyShapeStyle(.fill.quaternary),
+                            in: RoundedRectangle(cornerRadius: 4)
+                        )
+                        .offset(y: sensorRowOffset(for: index, rowHeight: rowHeight))
+                        .zIndex(dragIndex == index ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.15), value: dragIndex)
+                        .gesture(
+                            DragGesture()
+                                .onChanged { value in
+                                    if dragIndex == nil { dragIndex = index }
+                                    dragOffset = value.translation.height
+                                }
+                                .onEnded { value in
+                                    guard let from = dragIndex else { return }
+                                    let steps = Int((value.translation.height / rowHeight).rounded())
+                                    let to = max(0, min(viewModel.sensorOrder.count - 1, from + steps))
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        if to != from {
+                                            viewModel.sensorOrder.move(
+                                                fromOffsets: IndexSet(integer: from),
+                                                toOffset: to > from ? to + 1 : to
+                                            )
+                                            SensorOrderSetting.order = viewModel.sensorOrder
+                                        }
+                                    }
+                                    dragIndex = nil
+                                    dragOffset = 0
+                                }
+                        )
+                    }
+                }
+                Text("Drag rows to reorder")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
             }
 
             // Launch at login
@@ -742,16 +859,20 @@ enum MenuBarMetric: String, CaseIterable, Identifiable {
     case pm10 = "pm10"
     case temperature = "temperature"
     case humidity = "humidity"
+    case tvocIndex = "tvocIndex"
+    case noise = "noise"
 
     var id: String { rawValue }
 
-    func label(unit: TemperatureUnit = .current) -> String {
+    func label(unit: TemperatureUnit = .current, tvocUnit: TVOCUnit = .current) -> String {
         switch self {
         case .co2:         return "CO₂ (ppm)"
         case .pm25:        return "PM2.5 (µg/m³)"
         case .pm10:        return "PM10 (µg/m³)"
         case .temperature: return "Temperature (\(unit.symbol))"
         case .humidity:    return "Humidity (%)"
+        case .tvocIndex:   return "eTVOC (\(tvocUnit.unitSuffix))"
+        case .noise:       return "Noise (dB)"
         }
     }
 
@@ -842,4 +963,125 @@ enum DataSourceSetting {
 /// The device uploads every 10 min, but we poll every 60s to catch uploads promptly.
 enum PollSettings {
     static let interval: TimeInterval = 60
+}
+
+// MARK: - Sensor Type (for persistent display order)
+
+/// Represents one sensor metric. Used to build and persist the user-defined
+/// sensor row order. All cases must be listed; new sensors added later will
+/// be appended to existing stored orders automatically.
+enum SensorType: String, CaseIterable, Identifiable, Codable {
+    case co2         = "co2"
+    case pm25        = "pm25"
+    case pm10        = "pm10"
+    case temperature = "temperature"
+    case humidity    = "humidity"
+    case tvocIndex   = "tvocIndex"
+    case noise       = "noise"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .co2:         return "CO₂"
+        case .pm25:        return "PM2.5"
+        case .pm10:        return "PM10"
+        case .temperature: return "Temperature"
+        case .humidity:    return "Humidity"
+        case .tvocIndex:   return "TVOC"
+        case .noise:       return "Noise"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .co2:         return "carbon.dioxide.cloud"
+        case .pm25:        return "aqi.medium"
+        case .pm10:        return "aqi.low"
+        case .temperature: return "thermometer.medium"
+        case .humidity:    return "humidity"
+        case .tvocIndex:   return "wind"
+        case .noise:       return "waveform"
+        }
+    }
+}
+
+enum SensorOrderSetting {
+    private static let key = "sensorOrder"
+
+    static var order: [SensorType] {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: key),
+                  let stored = try? JSONDecoder().decode([SensorType].self, from: data) else {
+                return SensorType.allCases
+            }
+            // Append any sensor types added in future app updates
+            let missing = SensorType.allCases.filter { !stored.contains($0) }
+            return stored + missing
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                UserDefaults.standard.set(data, forKey: key)
+            }
+        }
+    }
+}
+
+// MARK: - TVOC Display Unit
+
+/// Controls how the Sensirion VOC Index is displayed.
+/// The device always reports a 0–500 unitless index; ppb and mg/m³ are
+/// approximate conversions (1 index point ≈ 1 ppb ≈ 0.0049 mg/m³ TVOC).
+enum TVOCUnit: String, CaseIterable, Identifiable {
+    case vocIndex = "vocIndex"   // raw Sensirion index, 0–500
+    case ppb      = "ppb"        // treated as ppb (1:1 with index)
+    case mgm3     = "mgm3"       // mg/m³  (index × 4.9 / 1000)
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .vocIndex: return "VOC Index"
+        case .ppb:      return "ppb"
+        case .mgm3:     return "mg/m³"
+        }
+    }
+
+    /// The unit label shown after the numeric value in the sensor row.
+    var unitSuffix: String {
+        switch self {
+        case .vocIndex: return "Index"
+        case .ppb:      return "ppb"
+        case .mgm3:     return "mg/m³"
+        }
+    }
+
+    /// Converts a raw VOC index value to the chosen display unit.
+    func convert(_ index: Double) -> Double {
+        switch self {
+        case .vocIndex, .ppb: return index
+        case .mgm3:           return (index * 4.9) / 1000.0
+        }
+    }
+
+    /// Returns a formatted string for the given raw index value.
+    func format(_ index: Double) -> String {
+        let v = convert(index)
+        switch self {
+        case .vocIndex, .ppb: return String(format: "%.0f", v)
+        case .mgm3:           return String(format: "%.2f", v)
+        }
+    }
+
+    static var current: TVOCUnit {
+        TVOCUnit(rawValue: TVOCUnitSetting.unit) ?? .vocIndex
+    }
+}
+
+enum TVOCUnitSetting {
+    private static let key = "tvocUnit"
+    static var unit: String {
+        get { UserDefaults.standard.string(forKey: key) ?? "vocIndex" }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
 }

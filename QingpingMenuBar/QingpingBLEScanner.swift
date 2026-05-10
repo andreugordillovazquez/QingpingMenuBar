@@ -112,7 +112,8 @@ final class QingpingBLEScanner: NSObject {
             pm25: pm25,
             pm10: pm10,
             battery: battery,
-            tvoc: nil
+            tvocIndex: nil,
+            noise: nil
         )
     }
 }

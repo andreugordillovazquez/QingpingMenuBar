@@ -36,6 +36,8 @@ struct MenuBarLabel: View {
         case .pm10:        return "aqi.low"
         case .temperature: return "thermometer.medium"
         case .humidity:    return "humidity"
+        case .tvocIndex:   return "wind"
+        case .noise:       return "waveform"
         }
     }
 
@@ -58,6 +60,12 @@ struct MenuBarLabel: View {
         case .humidity:
             guard let v = viewModel.reading.humidity else { return nil }
             return "\(Int(v))%"
+        case .tvocIndex:
+            guard let v = viewModel.reading.tvocIndex else { return nil }
+            return viewModel.tvocUnit.format(v)
+        case .noise:
+            guard let v = viewModel.reading.noise else { return nil }
+            return "\(Int(v))dB"
         }
     }
 }
